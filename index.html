@@ -2843,7 +2843,7 @@ input:focus, select:focus, textarea:focus {
               <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
             </div>
             <div>
-              <div class="stat-card-label">Saved to Goals</div>
+              <div class="stat-card-label">Saved</div>
               <div class="stat-card-value" id="dash-saved">$0.00</div>
             </div>
           </div>
@@ -2925,7 +2925,7 @@ input:focus, select:focus, textarea:focus {
               <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
             </div>
             <div>
-              <div class="stat-card-label">Saved to Goals</div>
+              <div class="stat-card-label">Saved</div>
               <div class="stat-card-value" id="txn-saved">$0.00</div>
             </div>
           </div>
@@ -4459,8 +4459,15 @@ input:focus, select:focus, textarea:focus {
   // ============================================
   // GET CATEGORIES MAP
   // ============================================
+  // Ids of the Savings category, refreshed whenever categories are read.
+  let savingsCatIds = new Set();
+  function noteSavingsCats(cats) {
+    savingsCatIds = new Set(cats.filter(c => (c.type || 'expense') === 'expense' && String(c.name).trim().toLowerCase() === 'savings').map(c => c.id));
+  }
+
   async function getCategoriesMap() {
     const cats = await dbGetAll('categories');
+    noteSavingsCats(cats);
     const map = {};
     cats.sort((a, b) => a.order - b.order);
     cats.forEach(c => { map[c.id] = c; });
@@ -4469,6 +4476,7 @@ input:focus, select:focus, textarea:focus {
 
   async function getCategoriesList() {
     const cats = await dbGetAll('categories');
+    noteSavingsCats(cats);
     cats.sort((a, b) => a.order - b.order);
     return cats;
   }
@@ -4516,10 +4524,16 @@ input:focus, select:focus, textarea:focus {
   // ============================================
   // DASHBOARD
   // ============================================
-  // Savings-goal deposits are money moved into savings, not spending.
-  // Stored records are unchanged (still a Savings transaction linked by savingsDepositId);
-  // only spending totals, category breakdowns and savings rates read them as savings.
-  function isSavingsDeposit(t) { return !!(t && t.savingsDepositId); }
+  // Money moved into savings is not spending: savings-goal deposits and any other
+  // expense filed under the Savings category (added by hand or imported).
+  // Stored records are unchanged; only spending totals, category breakdowns
+  // and savings rates read these transactions as saved.
+  function isSavingsDeposit(t) {
+    if (!t || t.type !== 'expense') return false;
+    if (t.savingsDepositId) return true;
+    const c = t.category;
+    return !!c && (savingsCatIds.has(c) || String(c).toLowerCase() === 'savings');
+  }
   function isSpending(t) { return t.type === 'expense' && !isSavingsDeposit(t); }
   function savedToGoals(txns) { return txns.filter(isSavingsDeposit).reduce((s, t) => s + t.amount, 0); }
 
@@ -4610,7 +4624,7 @@ input:focus, select:focus, textarea:focus {
     const expenses = monthTxns.filter(isSpending);
     const totalExpense = expenses.reduce((s, t) => s + t.amount, 0);
     const monthSaved = savedToGoals(monthTxns);
-    const savedNote = monthSaved > 0 ? `<div class="donut-saved-note">Plus <strong>${formatCurrency(monthSaved)}</strong> moved to savings goals (not counted as spending)</div>` : '';
+    const savedNote = monthSaved > 0 ? `<div class="donut-saved-note">Plus <strong>${formatCurrency(monthSaved)}</strong> moved to savings (not counted as spending)</div>` : '';
 
     if (totalExpense === 0) {
       container.innerHTML = `
