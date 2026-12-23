@@ -9,7 +9,7 @@ The app is `index.html`, with `sw.js` for offline use. Records are stored in the
 
 ## Release
 
-1. Bump `CACHE_VERSION` in `sw.js`.
+1. Bump `CACHE_VERSION` in `sw.js`, and set the same number in the "Version" label on the Settings page (`settings-about-version` in `index.html`).
 2. Push to `master`. GitHub Pages deploys it.
 
 All CleartrackApps apps and demos share the cleartrackapps.com origin, so they share one browser storage area. Keep database, storage and cache names unique to this app. User-facing changes also need to be made in the demo repo.
