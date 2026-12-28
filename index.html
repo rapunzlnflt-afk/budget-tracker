@@ -745,13 +745,13 @@ input:focus, select:focus, textarea:focus {
    ============================================ */
 .dashboard-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 24px;
 }
 
 @media (max-width: 900px) {
   .dashboard-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -3390,7 +3390,7 @@ input:focus, select:focus, textarea:focus {
           <div class="settings-card settings-about">
             <div class="settings-about-brand">Budget Tracker</div>
             <div class="settings-about-company">by CleartrackApps</div>
-            <div class="settings-about-version">Version 20</div>
+            <div class="settings-about-version">Version 21</div>
             <div class="settings-about-tagline">Simple, Private, Offline</div>
             <div class="settings-about-note">Your data never leaves your device. No accounts, no cloud, no tracking.</div>
             <div class="niv-note">Scripture quotations taken from The Holy Bible, New International Version&reg; NIV&reg; Copyright &copy; 1973, 1978, 1984, 2011 by Biblica, Inc.&trade; Used by permission. All rights reserved worldwide.</div>
@@ -5004,7 +5004,7 @@ input:focus, select:focus, textarea:focus {
     return fallback ? fallback.id : (typeCats[0] ? typeCats[0].id : '');
   }
 
-  function parseOFXText(text) { const t = String(text||''); const rows = [['Date','Description','Amount']]; const blocks = t.split(/<STMTTRN>/i).slice(1); for (const b of blocks) { const dm = b.match(/<DTPOSTED>\s*(\d{4})(\d{2})(\d{2})/i); const am = b.match(/<TRNAMT>\s*(-?\d+(?:\.\d+)?)/i); const nm = b.match(/<NAME>\s*([^<]+)/i); const mm = b.match(/<MEMO>\s*([^<]+)/i); if (!dm || !am) continue; const date = dm[1]+'-'+dm[2]+'-'+dm[3]; const desc = ((nm?nm[1]:'')+' '+(mm?mm[1]:'')).trim().replace(/"/g,"'"); rows.push([date, '"'+desc+'"', am[1]]); } return rows.map(r => r.join(',')).join('\n'); } function looksLikeOFX(text) { return /<OFX>|<STMTTRN>|OFXHEADER/i.test(String(text||'')); } async function buildImportPreview(csvText) {     if (looksLikeOFX(csvText)) { csvText = parseOFXText(csvText); }
+  function parseOFXText(text) { const t = String(text||''); const rows = [['Date','Description','Amount']]; const blocks = t.split(/<STMTTRN>/i).slice(1); for (const b of blocks) { const dm = b.match(/<DTPOSTED>\s*(\d{4})(\d{2})(\d{2})/i); const am = b.match(/<TRNAMT>\s*([+-]?[\d,]*\.?\d+)/i); const nm = b.match(/<NAME>\s*([^<]+)/i); const mm = b.match(/<MEMO>\s*([^<]+)/i); if (!dm || !am) continue; const date = dm[1]+'-'+dm[2]+'-'+dm[3]; const desc = ((nm?nm[1]:'')+' '+(mm?mm[1]:'')).replace(/&lt;/gi,'<').replace(/&gt;/gi,'>').replace(/&quot;/gi,'"').replace(/&apos;/gi,"'").replace(/&amp;/gi,'&').replace(/\s+/g,' ').trim().replace(/"/g,"'"); /* one line each: a line break here would split the row and drop the transaction */ rows.push([date, '"'+desc+'"', am[1].replace(/,/g,'')]); } return rows.map(r => r.join(',')).join('\n'); } function looksLikeOFX(text) { return /<OFX>|<STMTTRN>|OFXHEADER/i.test(String(text||'')); } async function buildImportPreview(csvText) {     if (looksLikeOFX(csvText)) { csvText = parseOFXText(csvText); }
     try {
       const parsed = parseCSVText(csvText);
       if (parsed.length < 2) { showToast('No CSV rows found'); return; }
@@ -5104,17 +5104,24 @@ input:focus, select:focus, textarea:focus {
   document.getElementById('import-modal-close').addEventListener('click', closeImportModal);
   document.getElementById('modal-import-transactions').addEventListener('click', e => { if (e.target === e.currentTarget) closeImportModal(); });
   document.getElementById('btn-import-back').addEventListener('click', () => { document.getElementById('import-step-upload').style.display = 'block'; document.getElementById('import-step-preview').style.display = 'none'; });
+  // Read the file as soon as it is chosen: iPhones can lose access to a chosen file later.
+  let importFileRead = null;
+  document.getElementById('import-csv-file').addEventListener('change', e => {
+    const file = e.target.files[0];
+    importFileRead = file ? { file, text: file.text().catch(() => null) } : null;
+  });
   document.getElementById('btn-import-parse').addEventListener('click', async () => {
     try {
       const file = document.getElementById('import-csv-file').files[0];
       const pasted = document.getElementById('import-paste-box').value.trim();
       if (pasted) { await buildImportPreview(pasted); return; }
       if (!file) { showToast('Choose a CSV file or paste CSV rows'); return; }
-      const csvText = await file.text();
+      let csvText = importFileRead && importFileRead.file === file ? await importFileRead.text : null;
+      if (csvText === null) csvText = await file.text();
       await buildImportPreview(csvText);
     } catch (err) {
       console.error('Quick Import read failed:', err);
-      showToast('Import preview blocked in this viewer. Open the HTML file directly in a browser.');
+      showToast('Could not read that file. Choose it again.');
     }
   });
   document.getElementById('import-select-all').addEventListener('change', e => { importRows.forEach(row => { if (!row.isDuplicate) row.selected = e.target.checked; }); renderImportPreview(); });
