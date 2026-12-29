@@ -3438,7 +3438,7 @@ input:focus, select:focus, textarea:focus {
           <div class="settings-card settings-about">
             <div class="settings-about-brand">Budget Tracker</div>
             <div class="settings-about-company">by CleartrackApps</div>
-            <div class="settings-about-version">Version 26</div>
+            <div class="settings-about-version">Version 27</div>
             <div class="settings-about-tagline">Simple, Private, Offline</div>
             <div class="settings-about-note">Your data never leaves your device. No accounts, no cloud, no tracking.</div>
             <div class="niv-note">Scripture quotations taken from The Holy Bible, New International Version&reg; NIV&reg; Copyright &copy; 1973, 1978, 1984, 2011 by Biblica, Inc.&trade; Used by permission. All rights reserved worldwide.</div>
@@ -5198,7 +5198,7 @@ input:focus, select:focus, textarea:focus {
   // Paying the card is not new spending (in the bank file) or income (in the card file):
   // the purchases are what count. Likely payments are labeled and start unticked.
   const CARD_PAY_WORD = /\b(e-?pay(ment|mt)?|auto-?\s?pay(ment|mt)?|pay(ment|mnt|mt)?s?|pymt|pmt|bill\s?pa?y(mt|ment)?|ccpy?mt|crcardpmt)\b/i;
-  const CARD_ISSUER = /credit\s*(card|crd)|crcardpmt|\bccpy?mt\b|cardmember\s*serv|barclaycard|apple\s?card|\bamex\b|american express|\bdiscover\b|capital one|\bciti(bank)?\b|synchrony|\bsyf\b|comenity|mastercard|visa\s+(online\s+)?(pmt|payment|bill)|card\s*(srvc|services?)\b/i;
+  const CARD_ISSUER = /credit\s*(card|crd)|\bchase\s+card\b|\bto\s+card\s+ending\b|crcardpmt|\bccpy?mt\b|cardmember\s*serv|barclaycard|apple\s?card|\bamex\b|american express|\bdiscover\b|capital one|\bciti(bank)?\b|synchrony|\bsyf\b|comenity|mastercard|visa\s+(online\s+)?(pmt|payment|bill)|card\s*(srvc|services?)\b/i;
   const CARD_PAY_NOT = /loan|mortgage|auto\s*fin|carpay|purchase|\bfees?\b|surcharge|interest|cash\s?back|reward|insurance|debit card|\bbike\b/i;
   const CARD_PAY_THANKS = /\b(payment|pymt|pmt|autopay)\b.*\bthank\s*(you|u)\b|\bthank\s*(you|u)\b.*\b(payment|pymt|pmt)\b/i;
   const CARD_PAY_PREF = 'bt-import-card-payments'; // 'include' = keep them ticked in bank files
