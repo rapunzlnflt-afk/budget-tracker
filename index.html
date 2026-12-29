@@ -865,6 +865,22 @@ input:focus, select:focus, textarea:focus {
   overflow-wrap: anywhere;
 }
 
+.desc-fold {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+  overflow: hidden;
+}
+.desc-fold.open { display: block; }
+.desc-fold.foldable { cursor: pointer; }
+.desc-toggle {
+  margin: -8px 0 -8px 2px;
+  padding: 8px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--emerald);
+}
+
 .transaction-meta {
   font-size: 0.75rem;
   color: var(--text-muted);
@@ -4518,6 +4534,38 @@ input:focus, select:focus, textarea:focus {
     });
   }
 
+  // Long descriptions fold to one line with a More/Less button. Which ones are open is
+  // remembered while the app is running, so editing or searching doesn't close them.
+  const openDescs = new Set();
+  function descHtml(t, inner, metaHtml) {
+    const open = openDescs.has(t.id);
+    return `<div class="transaction-desc desc-fold${open ? ' open' : ''}" data-desc-id="${escapeHtml(String(t.id))}">${inner}</div>
+          <div class="transaction-meta">${metaHtml}<button type="button" class="desc-toggle" aria-expanded="${open}" hidden>${open ? 'Less' : 'More'}</button></div>`;
+  }
+  function updateDescToggles(container) {
+    const rows = [...container.querySelectorAll('.desc-fold')].filter(d => d.clientWidth > 0);
+    const long = rows.map(d => d.scrollHeight > parseFloat(getComputedStyle(d).lineHeight) * 1.5);
+    rows.forEach((d, i) => {
+      d.classList.toggle('foldable', long[i]);
+      d.nextElementSibling.querySelector('.desc-toggle').hidden = !long[i];
+    });
+  }
+  function setupDescFolding(container) {
+    container.addEventListener('click', e => {
+      if (!e.target.closest('.desc-toggle, .desc-fold.foldable')) return;
+      if (String(window.getSelection())) return;
+      const info = e.target.closest('.transaction-info');
+      const desc = info.querySelector('.desc-fold'), btn = info.querySelector('.desc-toggle');
+      const open = desc.classList.toggle('open');
+      if (open) openDescs.add(desc.dataset.descId); else openDescs.delete(desc.dataset.descId);
+      btn.textContent = open ? 'Less' : 'More';
+      btn.setAttribute('aria-expanded', String(open));
+    });
+    // Runs when the page is shown, the phone is turned, or the list changes
+    new ResizeObserver(() => updateDescToggles(container)).observe(container);
+    new MutationObserver(() => updateDescToggles(container)).observe(container, { childList: true });
+  }
+
   function savedToGoals(txns) { return txns.filter(isSavingsDeposit).reduce((s, t) => s + t.amount, 0); }
 
   async function refreshDashboard() {
@@ -4684,8 +4732,7 @@ input:focus, select:focus, textarea:focus {
       return `<div class="transaction-item">
         <span class="transaction-cat-dot" style="background:${catColor}"></span>
         <div class="transaction-info">
-          <div class="transaction-desc">${(t.description ? escapeHtml(displayDesc(t.description)) : catName)}</div>
-          <div class="transaction-meta">${catName} &middot; ${formatDate(t.date)}</div>
+          ${descHtml(t, (t.description ? escapeHtml(displayDesc(t.description)) : catName), `${catName} &middot; ${formatDate(t.date)}`)}
         </div>
         <span class="transaction-amount ${amountClass}">${sign}${formatCurrency(t.amount)}</span>
       </div>`;
@@ -4766,8 +4813,7 @@ input:focus, select:focus, textarea:focus {
       return `<div class="full-transaction-item">
         <span class="transaction-cat-dot" style="background:${catColor}"></span>
         <div class="transaction-info">
-          <div class="transaction-desc">${(t.description ? escapeHtml(displayDesc(t.description)) : catName)}${autoBadge}</div>
-          <div class="transaction-meta">${catName} &middot; ${formatDate(t.date)}</div>
+          ${descHtml(t, (t.description ? escapeHtml(displayDesc(t.description)) : catName) + autoBadge, `${catName} &middot; ${formatDate(t.date)}`)}
         </div>
         <span class="transaction-amount ${amountClass}">${sign}${formatCurrency(t.amount)}</span>
         <div class="full-transaction-actions">
@@ -4784,6 +4830,8 @@ input:focus, select:focus, textarea:focus {
     container.innerHTML = items;
   }
 
+  setupDescFolding(document.getElementById('txn-list'));
+  setupDescFolding(document.getElementById('dash-recent'));
   document.getElementById('txn-search').addEventListener('input', () => refreshTransactions());
   document.getElementById('txn-filter-type').addEventListener('change', () => refreshTransactions());
   document.getElementById('txn-filter-category').addEventListener('change', () => refreshTransactions());
