@@ -4015,6 +4015,7 @@ input:focus, select:focus, textarea:focus {
     { name: 'Bonus', color: '#f59e0b', icon: 'bonus', isDefault: true, order: 102, type: 'income' },
     { name: 'Interest', color: '#06b6d4', icon: 'interest', isDefault: true, order: 103, type: 'income' },
     { name: 'Gifts Received', color: '#ec4899', icon: 'gift-received', isDefault: true, order: 104, type: 'income' },
+    { name: 'Reimbursement', color: '#84cc16', icon: 'reimbursement', isDefault: false, order: 104.5, type: 'income' },
     { name: 'Other Income', color: '#14b8a6', icon: 'other-income', isDefault: true, order: 105, type: 'income' }
   ];
 
@@ -4438,21 +4439,27 @@ input:focus, select:focus, textarea:focus {
           await dbPut('categories', { ...cat, id: generateId() });
         }
       }
-      await addWorkCategoryOnce(cats);
+      await addNewCategoriesOnce(cats);
     }
   }
 
-  // Added in v23. People who already had the app get it once, just above Misc. If they
-  // have their own work category it is left alone, and if they delete it, it stays gone.
-  async function addWorkCategoryOnce(cats) {
-    const FLAG = 'bt-work-category-added';
+  // Added in v23. People who already had the app get these once, just above Misc and
+  // Other Income. If they have their own version it is left alone, and if they delete
+  // one, it stays gone.
+  async function addNewCategoriesOnce(cats) {
+    const FLAG = 'bt-v23-categories-added';
     try { if (localStorage.getItem(FLAG)) return; } catch (e) { return; }
-    const expense = cats.filter(c => (c.type || 'expense') === 'expense');
-    if (!expense.some(c => /^work\b/i.test(String(c.name).trim()))) {
-      const misc = expense.find(c => String(c.name).trim().toLowerCase() === 'misc');
-      const order = misc ? misc.order - 0.5 : Math.max(0, ...expense.map(c => c.order || 0)) + 0.5;
-      const work = DEFAULT_CATEGORIES.find(c => c.name === 'Work Related');
-      await dbPut('categories', { ...work, order, id: generateId() });
+    const additions = [
+      { name: 'Work Related', above: 'misc', own: /^work\b/i },
+      { name: 'Reimbursement', above: 'other income', own: /^reimburse/i }
+    ];
+    for (const add of additions) {
+      const def = DEFAULT_CATEGORIES.find(c => c.name === add.name);
+      const same = cats.filter(c => (c.type || 'expense') === def.type);
+      if (same.some(c => add.own.test(String(c.name).trim()))) continue;
+      const next = same.find(c => String(c.name).trim().toLowerCase() === add.above);
+      const order = next ? next.order - 0.5 : Math.max(0, ...same.map(c => c.order || 0)) + 0.5;
+      await dbPut('categories', { ...def, order, id: generateId() });
     }
     try { localStorage.setItem(FLAG, '1'); } catch (e) {}
   }
@@ -4965,6 +4972,7 @@ input:focus, select:focus, textarea:focus {
   let importRows = [];
   let importCategories = [];
   const IMPORT_CATEGORY_KEYWORDS = {
+    'Reimbursement': ['reimb'],
     'Groceries': ['grocery','groceries','kroger','walmart','target','aldi','costco','trader joe','heb','h-e-b','whole foods','market','brookshire','tom thumb','sams club'],
     'Dining Out': ['restaurant','starbucks','mcdonald','chick-fil-a','taco','pizza','burger','doordash','uber eats','grubhub','coffee','dining'],
     'Transportation': ['gas','fuel','shell','chevron','exxon','valero','bp','uber','lyft','parking','toll','auto','car wash','quiktrip','buc-ee','racetrac','7-eleven'],
@@ -4977,7 +4985,7 @@ input:focus, select:focus, textarea:focus {
     'Entertainment': ['movie','cinema','ticket','game','steam','amc','regal'],
     'Salary': ['payroll','salary','direct deposit','paycheck'],
     'Interest': ['interest paid','interest credit'],
-    'Other Income': ['deposit','refund','reimbursement']
+    'Other Income': ['deposit','refund']
   };
 
   function openImportModal() {
