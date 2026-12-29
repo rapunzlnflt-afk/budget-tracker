@@ -3414,7 +3414,7 @@ input:focus, select:focus, textarea:focus {
           <div class="settings-card settings-about">
             <div class="settings-about-brand">Budget Tracker</div>
             <div class="settings-about-company">by CleartrackApps</div>
-            <div class="settings-about-version">Version 22</div>
+            <div class="settings-about-version">Version 23</div>
             <div class="settings-about-tagline">Simple, Private, Offline</div>
             <div class="settings-about-note">Your data never leaves your device. No accounts, no cloud, no tracking.</div>
             <div class="niv-note">Scripture quotations taken from The Holy Bible, New International Version&reg; NIV&reg; Copyright &copy; 1973, 1978, 1984, 2011 by Biblica, Inc.&trade; Used by permission. All rights reserved worldwide.</div>
@@ -4008,12 +4008,14 @@ input:focus, select:focus, textarea:focus {
     { name: 'Gifts', color: '#f43f5e', icon: 'gift', isDefault: true, order: 12, type: 'expense' },
     { name: 'Savings', color: '#22c55e', icon: 'piggy-bank', isDefault: true, order: 13, type: 'expense' },
     { name: 'Debt Payments', color: '#64748b', icon: 'credit-card', isDefault: true, order: 14, type: 'expense' },
+    { name: 'Work Related', color: '#0ea5e9', icon: 'briefcase', isDefault: false, order: 14.5, type: 'expense' },
     { name: 'Misc', color: '#9ca3af', icon: 'more-horizontal', isDefault: true, order: 15, type: 'expense' },
     { name: 'Salary', color: '#22c55e', icon: 'salary', isDefault: true, order: 100, type: 'income' },
     { name: 'Freelance', color: '#3b82f6', icon: 'freelance', isDefault: true, order: 101, type: 'income' },
     { name: 'Bonus', color: '#f59e0b', icon: 'bonus', isDefault: true, order: 102, type: 'income' },
     { name: 'Interest', color: '#06b6d4', icon: 'interest', isDefault: true, order: 103, type: 'income' },
     { name: 'Gifts Received', color: '#ec4899', icon: 'gift-received', isDefault: true, order: 104, type: 'income' },
+    { name: 'Reimbursement', color: '#84cc16', icon: 'reimbursement', isDefault: false, order: 104.5, type: 'income' },
     { name: 'Other Income', color: '#14b8a6', icon: 'other-income', isDefault: true, order: 105, type: 'income' }
   ];
 
@@ -4437,7 +4439,29 @@ input:focus, select:focus, textarea:focus {
           await dbPut('categories', { ...cat, id: generateId() });
         }
       }
+      await addNewCategoriesOnce(cats);
     }
+  }
+
+  // Added in v23. People who already had the app get these once, just above Misc and
+  // Other Income. If they have their own version it is left alone, and if they delete
+  // one, it stays gone.
+  async function addNewCategoriesOnce(cats) {
+    const FLAG = 'bt-v23-categories-added';
+    try { if (localStorage.getItem(FLAG)) return; } catch (e) { return; }
+    const additions = [
+      { name: 'Work Related', above: 'misc', own: /^work\b/i },
+      { name: 'Reimbursement', above: 'other income', own: /^reimburse/i }
+    ];
+    for (const add of additions) {
+      const def = DEFAULT_CATEGORIES.find(c => c.name === add.name);
+      const same = cats.filter(c => (c.type || 'expense') === def.type);
+      if (same.some(c => add.own.test(String(c.name).trim()))) continue;
+      const next = same.find(c => String(c.name).trim().toLowerCase() === add.above);
+      const order = next ? next.order - 0.5 : Math.max(0, ...same.map(c => c.order || 0)) + 0.5;
+      await dbPut('categories', { ...def, order, id: generateId() });
+    }
+    try { localStorage.setItem(FLAG, '1'); } catch (e) {}
   }
 
   // ============================================
@@ -4948,6 +4972,7 @@ input:focus, select:focus, textarea:focus {
   let importRows = [];
   let importCategories = [];
   const IMPORT_CATEGORY_KEYWORDS = {
+    'Reimbursement': ['reimb'],
     'Groceries': ['grocery','groceries','kroger','walmart','target','aldi','costco','trader joe','heb','h-e-b','whole foods','market','brookshire','tom thumb','sams club'],
     'Dining Out': ['restaurant','starbucks','mcdonald','chick-fil-a','taco','pizza','burger','doordash','uber eats','grubhub','coffee','dining'],
     'Transportation': ['gas','fuel','shell','chevron','exxon','valero','bp','uber','lyft','parking','toll','auto','car wash','quiktrip','buc-ee','racetrac','7-eleven'],
@@ -4960,7 +4985,7 @@ input:focus, select:focus, textarea:focus {
     'Entertainment': ['movie','cinema','ticket','game','steam','amc','regal'],
     'Salary': ['payroll','salary','direct deposit','paycheck'],
     'Interest': ['interest paid','interest credit'],
-    'Other Income': ['deposit','refund','reimbursement']
+    'Other Income': ['deposit','refund']
   };
 
   function openImportModal() {
