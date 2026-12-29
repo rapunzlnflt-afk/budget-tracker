@@ -2982,6 +2982,15 @@ input:focus, select:focus, textarea:focus {
         <p>Organize and track your spending categories</p>
       </div>
       <div class="page-body">
+        <div class="month-nav" style="margin-bottom:20px;">
+          <button id="cat-prev" aria-label="Previous month">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
+          </button>
+          <span class="month-nav-label" id="cat-month-label">April 2026</span>
+          <button id="cat-next" aria-label="Next month">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+          </button>
+        </div>
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;flex-wrap:wrap;gap:8px;">
           <div class="card-title" style="margin-bottom:0;">Your Categories</div>
           <button class="btn btn-primary" id="btn-add-category">
@@ -3429,7 +3438,7 @@ input:focus, select:focus, textarea:focus {
           <div class="settings-card settings-about">
             <div class="settings-about-brand">Budget Tracker</div>
             <div class="settings-about-company">by CleartrackApps</div>
-            <div class="settings-about-version">Version 25</div>
+            <div class="settings-about-version">Version 26</div>
             <div class="settings-about-tagline">Simple, Private, Offline</div>
             <div class="settings-about-note">Your data never leaves your device. No accounts, no cloud, no tracking.</div>
             <div class="niv-note">Scripture quotations taken from The Holy Bible, New International Version&reg; NIV&reg; Copyright &copy; 1973, 1978, 1984, 2011 by Biblica, Inc.&trade; Used by permission. All rights reserved worldwide.</div>
@@ -4068,8 +4077,8 @@ input:focus, select:focus, textarea:focus {
   let db = null;
   let currentPage = 'dashboard';
   let currentTxnType = 'expense';
-  let dashMonth = new Date().toISOString().slice(0, 7);
-  let budgetMonth = new Date().toISOString().slice(0, 7);
+  let dashMonth = localISO(new Date()).slice(0, 7);
+  let budgetMonth = localISO(new Date()).slice(0, 7);
   let reportsYear = new Date().getFullYear();
   let debtStrategy = 'snowball';
   let selectedGoalIcon = '\u{1F4B0}';
@@ -4255,6 +4264,11 @@ input:focus, select:focus, textarea:focus {
     return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
   }
 
+  // Calendar date where the user is. toISOString() is UTC, which is already tomorrow on a US evening.
+  function localISO(d) {
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+
   function getMonthLabel(ym) {
     const [y, m] = ym.split('-');
     const d = new Date(+y, +m - 1, 1);
@@ -4264,13 +4278,13 @@ input:focus, select:focus, textarea:focus {
   function prevMonth(ym) {
     const [y, m] = ym.split('-').map(Number);
     const d = new Date(y, m - 2, 1);
-    return d.toISOString().slice(0, 7);
+    return localISO(d).slice(0, 7);
   }
 
   function nextMonth(ym) {
     const [y, m] = ym.split('-').map(Number);
     const d = new Date(y, m, 1);
-    return d.toISOString().slice(0, 7);
+    return localISO(d).slice(0, 7);
   }
 
   function getBudgetPeriod(ym) {
@@ -4286,7 +4300,7 @@ input:focus, select:focus, textarea:focus {
     const startStr = ym + '-' + String(budgetStartDay).padStart(2, '0');
     const nextM = new Date(y, m, 1); // first of next month
     const endDay = budgetStartDay - 1;
-    const endStr = nextM.toISOString().slice(0, 7) + '-' + String(endDay).padStart(2, '0');
+    const endStr = localISO(nextM).slice(0, 7) + '-' + String(endDay).padStart(2, '0');
     return { start: startStr, end: endStr };
   }
 
@@ -4311,7 +4325,7 @@ input:focus, select:focus, textarea:focus {
   }
 
   function getCurrentMonth() {
-    return new Date().toISOString().slice(0, 7);
+    return localISO(new Date()).slice(0, 7);
   }
 
   // ============================================
@@ -4367,7 +4381,22 @@ input:focus, select:focus, textarea:focus {
   // ============================================
   // NAVIGATION
   // ============================================
+  // If the app was left open into a new month, move along with it (unless another month was picked)
+  let lastSeenMonth = getCurrentMonth();
+  function followNewMonth() {
+    const month = getCurrentMonth();
+    if (month === lastSeenMonth) return false;
+    if (dashMonth === lastSeenMonth) dashMonth = month;
+    if (budgetMonth === lastSeenMonth) budgetMonth = month;
+    lastSeenMonth = month;
+    return true;
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && followNewMonth()) navigateTo(currentPage);
+  });
+
   function navigateTo(page) {
+    followNewMonth();
     currentPage = page;
     document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
     document.getElementById('page-' + page).classList.add('active');
@@ -4440,6 +4469,17 @@ input:focus, select:focus, textarea:focus {
   document.getElementById('dash-next').addEventListener('click', () => {
     dashMonth = nextMonth(dashMonth);
     refreshDashboard();
+  });
+
+  // Categories month nav (shares the Dashboard's month)
+  document.getElementById('cat-prev').addEventListener('click', () => {
+    dashMonth = prevMonth(dashMonth);
+    refreshCategories();
+  });
+
+  document.getElementById('cat-next').addEventListener('click', () => {
+    dashMonth = nextMonth(dashMonth);
+    refreshCategories();
   });
 
   // Reports year nav
@@ -4811,7 +4851,7 @@ input:focus, select:focus, textarea:focus {
   // ============================================
   async function refreshTransactions() {
     const now = new Date();
-    const currentMonth = now.toISOString().slice(0, 7);
+    const currentMonth = localISO(now).slice(0, 7);
     const transactions = await dbGetAll('transactions');
     const catMap = await getCategoriesMap();
 
@@ -4922,7 +4962,7 @@ input:focus, select:focus, textarea:focus {
     } else {
       document.getElementById('txn-modal-title').textContent = 'Add Transaction';
       document.getElementById('txn-submit-btn').textContent = 'Add Transaction';
-      document.getElementById('txn-date').value = new Date().toISOString().slice(0, 10);
+      document.getElementById('txn-date').value = localISO(new Date());
       currentTxnType = 'expense';
     }
 
@@ -5121,7 +5161,7 @@ input:focus, select:focus, textarea:focus {
    
   function normalizeImportDate(value) {
     const raw = String(value || '').trim();
-    if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
+    if (/^\d{4}-\d{2}-\d{2}(?:$|[T ])/.test(raw)) return raw.slice(0, 10);
     const slash = raw.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})$/);
     if (slash) {
       let a = parseInt(slash[1], 10);
@@ -5133,7 +5173,7 @@ input:focus, select:focus, textarea:focus {
       return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
     }
     const parsed = new Date(raw);
-    if (!Number.isNaN(parsed.getTime())) return parsed.toISOString().slice(0, 10);
+    if (!Number.isNaN(parsed.getTime())) return localISO(parsed);
     return '';
 }
 
@@ -5420,7 +5460,8 @@ input:focus, select:focus, textarea:focus {
     const cats = await getCategoriesList();
     const transactions = await dbGetAll('transactions');
     const budgets = await dbGetAll('budgets');
-    const currentMonth = new Date().toISOString().slice(0, 7);
+    const currentMonth = dashMonth; // same month as the Dashboard
+    document.getElementById('cat-month-label').textContent = getMonthLabel(currentMonth);
     const container = document.getElementById('category-container');
 
     const monthTxns = transactions.filter(t => t.date.startsWith(currentMonth) && t.type === 'expense');
@@ -6010,7 +6051,7 @@ input:focus, select:focus, textarea:focus {
       billId,
       month: currentMonth,
       paid,
-      paidDate: paid ? new Date().toISOString().slice(0, 10) : null
+      paidDate: paid ? localISO(new Date()) : null
     };
 
     await dbPut('billPayments', paymentData);
@@ -6232,7 +6273,7 @@ input:focus, select:focus, textarea:focus {
   function openDepositModal() {
     const modal = document.getElementById('modal-deposit');
     document.getElementById('deposit-form').reset();
-    document.getElementById('deposit-date').value = new Date().toISOString().slice(0, 10);
+    document.getElementById('deposit-date').value = localISO(new Date());
     populateGoalSelect();
     modal.classList.add('open');
   }
@@ -6519,7 +6560,7 @@ input:focus, select:focus, textarea:focus {
   function openDebtPaymentModal() {
     const modal = document.getElementById('modal-debt-payment');
     document.getElementById('debt-payment-form').reset();
-    document.getElementById('debt-payment-date').value = new Date().toISOString().slice(0, 10);
+    document.getElementById('debt-payment-date').value = localISO(new Date());
     populateDebtSelect();
     modal.classList.add('open');
   }
@@ -6614,11 +6655,11 @@ input:focus, select:focus, textarea:focus {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'budget-tracker-backup-' + new Date().toISOString().slice(0, 10) + '.json';
+    a.download = 'budget-tracker-backup-' + localISO(new Date()) + '.json';
     a.click();
     URL.revokeObjectURL(url);
     showToast('Data exported successfully');
-    localStorage.setItem('btLastExport', new Date().toISOString().slice(0,10));
+    localStorage.setItem('btLastExport', localISO(new Date()));
     localStorage.removeItem('btBackupReminderSnoozed');
     renderBackupReminder();
   }
@@ -6627,7 +6668,7 @@ input:focus, select:focus, textarea:focus {
   // ============================================
   // BACKUP REMINDER + FIRST-VISIT NOTICE
   // ============================================
-  function btTodayISO() { return new Date().toISOString().slice(0,10); }
+  function btTodayISO() { return localISO(new Date()); }
   async function budgetHasData() {
     try {
       const txns = await dbGetAll('transactions');
@@ -6658,7 +6699,7 @@ input:focus, select:focus, textarea:focus {
     if(!firstSeen) { firstSeen = btTodayISO(); localStorage.setItem('btFirstSeen', firstSeen); }
     const lastExport = localStorage.getItem('btLastExport');
     const baseline = lastExport || firstSeen;
-    const daysSince = Math.floor((Date.now() - new Date(baseline).getTime()) / 86400000);
+    const daysSince = Math.floor((Date.now() - new Date(baseline + 'T00:00:00').getTime()) / 86400000);
     const snoozed = localStorage.getItem('btBackupReminderSnoozed');
     if(snoozed === btTodayISO()) { el.style.display = 'none'; return; }
     if(daysSince < 3) { el.style.display = 'none'; return; }
@@ -7363,7 +7404,7 @@ async function loadDemoData() {
     return c ? c.id : '';
   };
   const today = new Date();
-  const d = (daysAgo) => new Date(today.getTime() - daysAgo * 86400000).toISOString().slice(0, 10);
+  const d = (daysAgo) => localISO(new Date(today.getTime() - daysAgo * 86400000));
   const demo = [
     { amount: 3200, type: 'income',  cat: byName('Salary', 'income'),          date: d(20), desc: 'Demo paycheck' },
     { amount: 86.40, type: 'expense', cat: byName('Groceries', 'expense'),      date: d(18), desc: 'Demo grocery run' },
@@ -7417,7 +7458,7 @@ async function loadDemoData() {
       } catch (e) {}
       await dbPut('transactions', {
         id: generateId(), amount: income, type: 'income', category: salaryId,
-        date: new Date().toISOString().slice(0, 10), description: 'Monthly income', createdAt: Date.now()
+        date: localISO(new Date()), description: 'Monthly income', createdAt: Date.now()
       });
     }
     if (wantDemo) {
