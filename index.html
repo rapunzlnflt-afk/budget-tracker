@@ -4503,6 +4503,21 @@ input:focus, select:focus, textarea:focus {
     return !!c && (savingsCatIds.has(c) || String(c).toLowerCase() === 'savings');
   }
   function isSpending(t) { return t.type === 'expense' && !isSavingsDeposit(t); }
+  // Banks send descriptions in ALL CAPS. Show those in normal capitalization so the
+  // list reads evenly. Display only: the saved text, editing and search are unchanged.
+  const CAPS_KEEP = new Set('ACH ATM POS EFT US USA LLC IRS SSA VA UPS USPS AAA AMC AT&T BP CVS HEB IGA IHOP IKEA KFC TJX HBO NFL ID TV PC UK EU AL AK AZ AR CA CO CT DE FL GA HI IA IL KS KY LA MA MD MI MN MO MS MT NC ND NE NH NJ NM NV NY OH OK PA RI SC SD TN TX UT VT WA WI WV WY DC'.split(' '));
+  const CAPS_SMALL = new Set(['OF', 'AND', 'THE', 'TO', 'AT', 'IN', 'ON', 'FOR', 'FROM', 'BY']);
+  function displayDesc(text) {
+    const s = String(text || '');
+    if (/\p{Ll}/u.test(s) || !/\p{Lu}{4}/u.test(s)) return s;
+    return s.replace(/[\p{L}\p{N}&'’]+/gu, (w, i) => {
+      if (/\p{N}/u.test(w) || w.length === 1 || CAPS_KEEP.has(w)) return w;
+      if (i > 0 && CAPS_SMALL.has(w)) return w.toLowerCase();
+      if (/^[B-DF-HJ-NP-TV-XZ]{2,4}$/.test(w)) return w;
+      return w[0] + w.slice(1).toLowerCase();
+    });
+  }
+
   function savedToGoals(txns) { return txns.filter(isSavingsDeposit).reduce((s, t) => s + t.amount, 0); }
 
   async function refreshDashboard() {
@@ -4669,7 +4684,7 @@ input:focus, select:focus, textarea:focus {
       return `<div class="transaction-item">
         <span class="transaction-cat-dot" style="background:${catColor}"></span>
         <div class="transaction-info">
-          <div class="transaction-desc">${escapeHtml(t.description || catName)}</div>
+          <div class="transaction-desc">${(t.description ? escapeHtml(displayDesc(t.description)) : catName)}</div>
           <div class="transaction-meta">${catName} &middot; ${formatDate(t.date)}</div>
         </div>
         <span class="transaction-amount ${amountClass}">${sign}${formatCurrency(t.amount)}</span>
@@ -4751,7 +4766,7 @@ input:focus, select:focus, textarea:focus {
       return `<div class="full-transaction-item">
         <span class="transaction-cat-dot" style="background:${catColor}"></span>
         <div class="transaction-info">
-          <div class="transaction-desc">${escapeHtml(t.description || catName)}${autoBadge}</div>
+          <div class="transaction-desc">${(t.description ? escapeHtml(displayDesc(t.description)) : catName)}${autoBadge}</div>
           <div class="transaction-meta">${catName} &middot; ${formatDate(t.date)}</div>
         </div>
         <span class="transaction-amount ${amountClass}">${sign}${formatCurrency(t.amount)}</span>
