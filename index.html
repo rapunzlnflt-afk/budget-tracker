@@ -861,9 +861,8 @@ input:focus, select:focus, textarea:focus {
 .transaction-desc {
   font-size: 0.9rem;
   font-weight: 500;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
 }
 
 .transaction-meta {
@@ -1163,6 +1162,15 @@ input:focus, select:focus, textarea:focus {
 .full-transaction-actions button svg {
   width: 16px;
   height: 16px;
+}
+
+/* Phones: buttons sit under the amount so the full description has room */
+@media (max-width: 600px) {
+  .full-transaction-item { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: auto 1fr; column-gap: 12px; row-gap: 2px; padding: 12px 8px; align-items: start; }
+  .full-transaction-item .transaction-cat-dot { grid-column: 1; grid-row: 1; margin-top: 6px; }
+  .full-transaction-item .transaction-info { grid-column: 2; grid-row: 1 / span 2; }
+  .full-transaction-item .transaction-amount { grid-column: 3; grid-row: 1; justify-self: end; }
+  .full-transaction-actions { grid-column: 3; grid-row: 2; justify-self: end; }
 }
 
 /* ============================================
@@ -3390,7 +3398,7 @@ input:focus, select:focus, textarea:focus {
           <div class="settings-card settings-about">
             <div class="settings-about-brand">Budget Tracker</div>
             <div class="settings-about-company">by CleartrackApps</div>
-            <div class="settings-about-version">Version 21</div>
+            <div class="settings-about-version">Version 22</div>
             <div class="settings-about-tagline">Simple, Private, Offline</div>
             <div class="settings-about-note">Your data never leaves your device. No accounts, no cloud, no tracking.</div>
             <div class="niv-note">Scripture quotations taken from The Holy Bible, New International Version&reg; NIV&reg; Copyright &copy; 1973, 1978, 1984, 2011 by Biblica, Inc.&trade; Used by permission. All rights reserved worldwide.</div>
