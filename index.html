@@ -865,6 +865,14 @@ input:focus, select:focus, textarea:focus {
   overflow-wrap: anywhere;
 }
 
+.transaction-note {
+  margin-top: 2px;
+  font-size: 0.8rem;
+  line-height: 1.35;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
 .desc-fold {
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -3414,7 +3422,7 @@ input:focus, select:focus, textarea:focus {
           <div class="settings-card settings-about">
             <div class="settings-about-brand">Budget Tracker</div>
             <div class="settings-about-company">by CleartrackApps</div>
-            <div class="settings-about-version">Version 23</div>
+            <div class="settings-about-version">Version 24</div>
             <div class="settings-about-tagline">Simple, Private, Offline</div>
             <div class="settings-about-note">Your data never leaves your device. No accounts, no cloud, no tracking.</div>
             <div class="niv-note">Scripture quotations taken from The Holy Bible, New International Version&reg; NIV&reg; Copyright &copy; 1973, 1978, 1984, 2011 by Biblica, Inc.&trade; Used by permission. All rights reserved worldwide.</div>
@@ -3543,6 +3551,10 @@ input:focus, select:focus, textarea:focus {
         <div class="form-group">
           <label for="txn-description">Description</label>
           <input type="text" id="txn-description" placeholder="e.g., Grocery shopping at Trader Joe's" maxlength="200">
+        </div>
+        <div class="form-group" id="txn-note-group" hidden>
+          <label for="txn-note">What was it for? (optional)</label>
+          <input type="text" id="txn-note" placeholder="e.g., Birthday party supplies" maxlength="200">
         </div>
         <button type="submit" class="btn btn-primary btn-block" id="txn-submit-btn">Add Transaction</button>
       </form>
@@ -4564,7 +4576,8 @@ input:focus, select:focus, textarea:focus {
   function descHtml(t, inner, metaHtml) {
     const open = openDescs.has(t.id);
     return `<div class="transaction-desc desc-fold${open ? ' open' : ''}" data-desc-id="${escapeHtml(String(t.id))}">${inner}</div>
-          <div class="transaction-meta">${metaHtml}<button type="button" class="desc-toggle" aria-expanded="${open}" hidden>${open ? 'Less' : 'More'}</button></div>`;
+          <div class="transaction-meta">${metaHtml}<button type="button" class="desc-toggle" aria-expanded="${open}" hidden>${open ? 'Less' : 'More'}</button></div>${t.note ? `
+          <div class="transaction-note">For: ${escapeHtml(t.note)}</div>` : ''}`;
   }
   function updateDescToggles(container) {
     const rows = [...container.querySelectorAll('.desc-fold')].filter(d => d.clientWidth > 0);
@@ -4803,7 +4816,7 @@ input:focus, select:focus, textarea:focus {
       filtered = filtered.filter(t => {
         const cat = catMap[t.category];
         const catName = cat ? cat.name.toLowerCase() : '';
-        return (t.description || '').toLowerCase().includes(search) || catName.includes(search);
+        return (t.description || '').toLowerCase().includes(search) || (t.note || '').toLowerCase().includes(search) || catName.includes(search);
       });
     }
     if (typeFilter !== 'all') filtered = filtered.filter(t => t.type === typeFilter);
@@ -4876,6 +4889,7 @@ input:focus, select:focus, textarea:focus {
       document.getElementById('txn-amount').value = editTxn.amount;
       document.getElementById('txn-date').value = editTxn.date;
       document.getElementById('txn-description').value = editTxn.description || '';
+      document.getElementById('txn-note').value = editTxn.note || '';
       currentTxnType = editTxn.type;
     } else {
       document.getElementById('txn-modal-title').textContent = 'Add Transaction';
@@ -4887,9 +4901,19 @@ input:focus, select:focus, textarea:focus {
     updateTypeToggle();
     populateCategorySelect('txn-category', currentTxnType).then(() => {
       if (editTxn) document.getElementById('txn-category').value = editTxn.category;
+      updateNoteField();
     });
     modal.classList.add('open');
   }
+
+  // The note box shows for Misc expenses, and stays visible whenever it has text in it
+  // so a note is never hidden after the category changes.
+  function updateNoteField() {
+    const opt = document.getElementById('txn-category').selectedOptions[0];
+    const isMisc = currentTxnType === 'expense' && !!opt && /^misc/i.test(opt.textContent.trim());
+    document.getElementById('txn-note-group').hidden = !isMisc && !document.getElementById('txn-note').value.trim();
+  }
+  document.getElementById('txn-category').addEventListener('change', updateNoteField);
 
   function updateTypeToggle() {
     const btns = document.querySelectorAll('#txn-type-toggle button');
@@ -4905,7 +4929,7 @@ input:focus, select:focus, textarea:focus {
     btn.addEventListener('click', () => {
       currentTxnType = btn.dataset.type;
       updateTypeToggle();
-      populateCategorySelect('txn-category', currentTxnType);
+      populateCategorySelect('txn-category', currentTxnType).then(updateNoteField);
     });
   });
 
@@ -4926,6 +4950,7 @@ input:focus, select:focus, textarea:focus {
     const date = document.getElementById('txn-date').value;
     const category = document.getElementById('txn-category').value;
     const description = document.getElementById('txn-description').value.trim();
+    const note = document.getElementById('txn-note').value.trim();
 
     if (!amount || amount <= 0 || !date || !category) {
       showToast('Please fill in all required fields');
@@ -4941,6 +4966,7 @@ input:focus, select:focus, textarea:focus {
       description,
       createdAt: editId ? undefined : Date.now()
     };
+    if (note) txnData.note = note;
 
     if (editId) {
       const all = await dbGetAll('transactions');
