@@ -121,14 +121,14 @@ html.lic-wait body{visibility:hidden!important;overflow:hidden!important}
     var e = String(err || '');
     if (/rate_limited/i.test(e)) return 'Too many tries in a row. Wait 10 minutes, then try again.';
     if (/activation limit/i.test(e)) return 'This key is already in use on ' + C.limit + ' devices. Email cleartrackapps@gmail.com and we will free one up.';
-    if (/not found|invalid/i.test(e)) return "That key wasn't recognized. Copy it again from your receipt email.";
+    if (/not found|invalid/i.test(e)) return "That key wasn't recognized. Copy it again from your purchase email.";
     if (/disabled|expired|inactive/i.test(e)) return 'This key has been turned off. Email ' + C.email + ' and we will help.';
     return e || "That key wasn't recognized.";
   }
 
   function activate(raw, ui){
     var key = String(raw || '').trim();
-    if (!key){ ui('Paste the license key from your receipt email.'); return; }
+    if (!key){ ui('Paste the license key from your purchase email.'); return; }
     ui('Checking your key…', 'busy');
     post('activate', { license_key: key, instance_name: deviceName() }).then(function(d){
       if (!d || !d.activated){ ui(friendly(d && d.error)); return; }
@@ -153,7 +153,7 @@ html.lic-wait body{visibility:hidden!important;overflow:hidden!important}
         '<div class="lic-card">' +
           (icon ? '<img class="lic-icon" alt="" src="' + icon.href + '">' : '') +
           '<h1 id="licTitle">Unlock ' + C.name + '</h1>' +
-          '<p class="lic-sub">Enter the license key from your receipt email.</p>' +
+          '<p class="lic-sub">Enter the license key from your purchase email.</p>' +
           '<form id="licForm" novalidate>' +
             '<label for="licKey">License key</label>' +
             '<input id="licKey" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="Paste your key here">' +
@@ -3438,7 +3438,7 @@ input:focus, select:focus, textarea:focus {
           <div class="settings-card settings-about">
             <div class="settings-about-brand">Budget Tracker</div>
             <div class="settings-about-company">by CleartrackApps</div>
-            <div class="settings-about-version">Version 27</div>
+            <div class="settings-about-version">Version 28</div>
             <div class="settings-about-tagline">Simple, Private, Offline</div>
             <div class="settings-about-note">Your data never leaves your device. No accounts, no cloud, no tracking.</div>
             <div class="niv-note">Scripture quotations taken from The Holy Bible, New International Version&reg; NIV&reg; Copyright &copy; 1973, 1978, 1984, 2011 by Biblica, Inc.&trade; Used by permission. All rights reserved worldwide.</div>
